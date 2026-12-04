@@ -869,7 +869,7 @@ a:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 10px;
 }
 
 .brand-logo-link {
@@ -1467,7 +1467,7 @@ a:focus-visible {
 
   .brand-footer {
     align-items: flex-end;
-    gap: 3px;
+    gap: 7px;
   }
 
   .brand-logo-img {
