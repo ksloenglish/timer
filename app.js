@@ -244,11 +244,13 @@
   class AlarmPlayer {
     constructor() {
       this.ctx = null;
+      this.noiseBuffer = null;
       this.loopTimer = null;
       this.stopTimer = null;
       this.vibrateTimer = null;
       this.isPlaying = false;
       this.activeNodes = [];
+      this.activeOutputs = [];
     }
 
     ensureContext() {
@@ -261,6 +263,20 @@
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    getNoiseBuffer(ctx) {
+      if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+        return this.noiseBuffer;
+      }
+      const length = Math.floor(ctx.sampleRate * 0.5);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buffer;
+      return buffer;
     }
 
     unlock() {
@@ -304,35 +320,6 @@
         this.activeNodes.push(osc);
       };
 
-      // Warm resonant tubular chime note for the classic Westminster School Bell
-      const playChimeNote = (freq, startOffset, duration) => {
-        const t = now + startOffset;
-        const partials = [
-          { ratio: 1.0, weight: 0.34, decayMul: 1.0 },
-          { ratio: 2.0, weight: 0.14, decayMul: 0.65 },
-          { ratio: 3.0, weight: 0.055, decayMul: 0.42 },
-          { ratio: 4.02, weight: 0.022, decayMul: 0.25 }
-        ];
-        for (const p of partials) {
-          const osc = ctx.createOscillator();
-          const env = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq * p.ratio, t);
-
-          const peak = Math.max(0.0005, vol * p.weight);
-          const dur = duration * p.decayMul;
-          env.gain.setValueAtTime(0.0001, t);
-          env.gain.linearRampToValueAtTime(peak, t + 0.012);
-          env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-          osc.connect(env);
-          env.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + dur + 0.04);
-          this.activeNodes.push(osc);
-        }
-      };
-
       switch (soundName) {
         case "chime":
           // Bright harmonic chime triad
@@ -343,19 +330,151 @@
           break;
 
         case "school-bell": {
-          // Classic Westminster School Bell chime (E5-C5-D5-G4 ... G4-D5-E5-C5)
-          const notes = [
-            { freq: 659.25, at: 0.0, dur: 1.05 },   // E5
-            { freq: 523.25, at: 0.42, dur: 1.05 },  // C5
-            { freq: 587.33, at: 0.84, dur: 1.05 },  // D5
-            { freq: 392.0, at: 1.26, dur: 1.45 },   // G4
-            { freq: 392.0, at: 2.02, dur: 1.05 },   // G4
-            { freq: 587.33, at: 2.44, dur: 1.05 },  // D5
-            { freq: 659.25, at: 2.86, dur: 1.05 },  // E5
-            { freq: 523.25, at: 3.28, dur: 1.7 }    // C5
+          // Traditional wall-mounted mechanical 6-inch electric school corridor bell
+          // Persistent steel gong modes + FM metallic clang + 26 Hz solenoid striker + hallway reflections
+          const ringDur = 2.15;
+          const tailDur = 0.95;
+          const totalDur = ringDur + tailDur;
+          const noiseBuf = this.getNoiseBuffer(ctx);
+
+          const masterOut = ctx.createGain();
+          masterOut.gain.setValueAtTime(vol * 0.72, now);
+
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -12;
+          comp.knee.value = 16;
+          comp.ratio.value = 4.5;
+          comp.attack.value = 0.002;
+          comp.release.value = 0.1;
+
+          // Subtle school hallway early reflections
+          const dryGain = ctx.createGain();
+          dryGain.gain.value = 0.82;
+          const wetGain = ctx.createGain();
+          wetGain.gain.value = 0.28;
+          const hallFilter = ctx.createBiquadFilter();
+          hallFilter.type = "lowpass";
+          hallFilter.frequency.value = 3200;
+
+          const delayA = ctx.createDelay(0.1);
+          delayA.delayTime.value = 0.019;
+          const delayB = ctx.createDelay(0.1);
+          delayB.delayTime.value = 0.043;
+
+          masterOut.connect(comp);
+          comp.connect(dryGain);
+          dryGain.connect(ctx.destination);
+
+          comp.connect(delayA);
+          comp.connect(delayB);
+          delayA.connect(hallFilter);
+          delayB.connect(hallFilter);
+          hallFilter.connect(wetGain);
+          wetGain.connect(ctx.destination);
+          this.activeOutputs.push(masterOut, dryGain, wetGain);
+
+          // Continuous gong body envelope (sustained while solenoid hammers, rings out naturally on release)
+          const gongEnv = ctx.createGain();
+          gongEnv.gain.setValueAtTime(0.0001, now);
+          gongEnv.gain.linearRampToValueAtTime(0.88, now + 0.025);
+          gongEnv.gain.setValueAtTime(0.92, now + ringDur);
+          gongEnv.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+          // 26 Hz solenoid striker amplitude modulation on the gong body
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(0.76, now);
+          const lfo = ctx.createOscillator();
+          lfo.type = "triangle";
+          lfo.frequency.setValueAtTime(26.5, now);
+          const lfoDepth = ctx.createGain();
+          lfoDepth.gain.setValueAtTime(0.24, now);
+          lfoDepth.gain.setValueAtTime(0.24, now + ringDur - 0.02);
+          lfoDepth.gain.linearRampToValueAtTime(0.0, now + ringDur + 0.05);
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(modGain.gain);
+          lfo.start(now);
+          lfo.stop(now + ringDur + 0.08);
+          this.activeNodes.push(lfo);
+
+          // Warm steel gong tonal shaping
+          const gongTone = ctx.createBiquadFilter();
+          gongTone.type = "highshelf";
+          gongTone.frequency.value = 4600;
+          gongTone.gain.value = -5;
+
+          gongEnv.connect(modGain);
+          modGain.connect(gongTone);
+          gongTone.connect(masterOut);
+
+          // 6-inch stamped steel gong inharmonic modes + subtle FM metallic shimmer
+          const gongModes = [
+            { freq: 672, weight: 0.24, fmDepth: 34 },
+            { freq: 1086, weight: 0.21, fmDepth: 52 },
+            { freq: 1592, weight: 0.17, fmDepth: 68 },
+            { freq: 2235, weight: 0.13, fmDepth: 80 },
+            { freq: 3110, weight: 0.075, fmDepth: 90 },
+            { freq: 4190, weight: 0.04, fmDepth: 70 }
           ];
-          for (const n of notes) {
-            playChimeNote(n.freq, n.at, n.dur);
+
+          for (const m of gongModes) {
+            const carrier = ctx.createOscillator();
+            carrier.type = "sine";
+            carrier.frequency.setValueAtTime(m.freq, now);
+
+            // Inharmonic FM modulator gives authentic clangorous steel-dome texture
+            const modOsc = ctx.createOscillator();
+            modOsc.type = "sine";
+            modOsc.frequency.setValueAtTime(m.freq * 1.4142, now);
+            const fmGain = ctx.createGain();
+            fmGain.gain.setValueAtTime(m.fmDepth, now);
+            fmGain.gain.setValueAtTime(m.fmDepth, now + ringDur);
+            fmGain.gain.exponentialRampToValueAtTime(1.0, now + totalDur);
+            modOsc.connect(fmGain);
+            fmGain.connect(carrier.frequency);
+
+            const modeGain = ctx.createGain();
+            modeGain.gain.setValueAtTime(m.weight, now);
+            // Higher modes decay faster during release tail
+            const tailRatio = m.freq > 2000 ? 0.55 : 0.9;
+            modeGain.gain.setValueAtTime(m.weight, now + ringDur);
+            modeGain.gain.exponentialRampToValueAtTime(0.0005, now + ringDur + tailDur * tailRatio);
+
+            carrier.connect(modeGain);
+            modeGain.connect(gongEnv);
+
+            carrier.start(now);
+            modOsc.start(now);
+            carrier.stop(now + totalDur + 0.05);
+            modOsc.stop(now + totalDur + 0.05);
+            this.activeNodes.push(carrier, modOsc);
+          }
+
+          // Mechanical metal striker hammering the rim of the steel dome at ~26.5 Hz
+          const strikeInterval = 1 / 26.5;
+          const strikeCount = Math.floor(ringDur / strikeInterval);
+          for (let i = 0; i < strikeCount; i++) {
+            const jitter = i === 0 ? 0 : (Math.random() - 0.5) * 0.003;
+            const t = now + i * strikeInterval + jitter;
+
+            const clickSrc = ctx.createBufferSource();
+            clickSrc.buffer = noiseBuf;
+            const clickBp = ctx.createBiquadFilter();
+            clickBp.type = "bandpass";
+            clickBp.frequency.setValueAtTime(2750 + (Math.random() - 0.5) * 320, t);
+            clickBp.Q.setValueAtTime(2.8, t);
+
+            const clickGain = ctx.createGain();
+            const amp = 0.24 * (0.82 + Math.random() * 0.34);
+            clickGain.gain.setValueAtTime(0.0001, t);
+            clickGain.gain.linearRampToValueAtTime(amp, t + 0.0015);
+            clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.014);
+
+            clickSrc.connect(clickBp);
+            clickBp.connect(clickGain);
+            clickGain.connect(masterOut);
+
+            clickSrc.start(t, Math.random() * 0.2, 0.02);
+            this.activeNodes.push(clickSrc);
           }
           break;
         }
@@ -419,7 +538,7 @@
 
       const intervalMs =
         soundName === "school-bell"
-          ? 4900
+          ? 3600
           : soundName === "digital"
           ? 1100
           : soundName === "radar"
@@ -478,6 +597,14 @@
         }
       }
       this.activeNodes = [];
+      for (const out of this.activeOutputs) {
+        try {
+          out.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      }
+      this.activeOutputs = [];
     }
   }
 
