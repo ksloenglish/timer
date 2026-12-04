@@ -317,13 +317,20 @@
               <div class="settings-row-control">
                 <button id="preview-sound-btn" class="preview-pill-btn" type="button" title="Preview alarm sound">Test</button>
                 <select id="setting-sound" class="ios-select" aria-label="Alarm Sound">
-                  <option value="chime">Chime</option>
-                  <option value="alarm-clock">Alarm Clock</option>
-                  <option value="bell">Bell</option>
-                  <option value="digital">Digital</option>
-                  <option value="gentle">Gentle</option>
-                  <option value="radar">Radar</option>
-                  <option value="none">None</option>
+                  <optgroup label="Analog Alarm Clocks">
+                    <option value="analog-twin-bell">Twin-Bell Classic</option>
+                    <option value="analog-brass-bell">Vintage Brass Bell</option>
+                    <option value="analog-buzzer">Mechanical Buzzer</option>
+                    <option value="analog-desk-bell">School Desk Bell</option>
+                  </optgroup>
+                  <optgroup label="Other Sounds">
+                    <option value="chime">Chime</option>
+                    <option value="bell">Bell</option>
+                    <option value="gentle">Gentle</option>
+                    <option value="radar">Radar</option>
+                    <option value="digital">Digital</option>
+                    <option value="none">None</option>
+                  </optgroup>
                 </select>
                 <svg class="row-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </div>
