@@ -12,7 +12,7 @@
   const DEFAULT_SETTINGS = {
     theme: "dark",        // "dark" | "light" | "system"
     format: "auto",       // "auto" | "compact" | "full" | "tenths"
-    sound: "chime",       // "chime" | "bell" | "digital" | "gentle" | "radar" | "none"
+    sound: "chime",       // "chime" | "alarm-clock" | "bell" | "digital" | "gentle" | "radar" | "none"
     duration: 5,          // seconds, 0 = until stopped
     volume: 80,           // 0 - 100
     vibrate: false,       // boolean
@@ -308,6 +308,50 @@
           playTone(783.99, 0.26, 0.85, "sine", 0.34);  // G5
           playTone(1046.5, 0.39, 1.05, "triangle", 0.28); // C6
           break;
+
+        case "alarm-clock": {
+          // Traditional twin-bell mechanical alarm clock (rapid alternating hammer bursts)
+          const strikeBell = (startOffset, isRightBell, isLastStrike) => {
+            const base = isRightBell ? 2360 : 2240;
+            const ringDur = isLastStrike ? 0.22 : 0.085;
+            const partials = [
+              { freq: base, scale: 0.19, type: "sine" },
+              { freq: base * 1.52, scale: 0.11, type: "sine" },
+              { freq: base * 2.18, scale: 0.055, type: "triangle" }
+            ];
+            for (const p of partials) {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = p.type;
+              osc.frequency.setValueAtTime(p.freq, now + startOffset);
+
+              const peak = Math.max(0.001, vol * p.scale);
+              gain.gain.setValueAtTime(0.0001, now + startOffset);
+              gain.gain.linearRampToValueAtTime(peak, now + startOffset + 0.004);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + ringDur);
+
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + startOffset);
+              osc.stop(now + startOffset + ringDur + 0.02);
+              this.activeNodes.push(osc);
+            }
+          };
+
+          const burstStarts = [0.0, 0.72];
+          const strikesPerBurst = 10;
+          const strikeSpacing = 0.052;
+          for (const burstStart of burstStarts) {
+            for (let i = 0; i < strikesPerBurst; i++) {
+              strikeBell(
+                burstStart + i * strikeSpacing,
+                i % 2 === 1,
+                i === strikesPerBurst - 1
+              );
+            }
+          }
+          break;
+        }
 
         case "bell":
           // Resonant metallic bell
