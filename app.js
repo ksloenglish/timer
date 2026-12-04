@@ -12,14 +12,14 @@
   const DEFAULT_SETTINGS = {
     theme: "dark",        // "dark" | "light" | "system"
     format: "auto",       // "auto" | "compact" | "full" | "tenths"
-    sound: "chime",       // "chime" | "school-bell" | "bell" | "gentle" | "radar" | "digital" | "none"
+    sound: "chime",       // "chime" | "alarm-clock" | "bell" | "gentle" | "radar" | "digital" | "none"
     duration: 5,          // seconds, 0 = until stopped
     volume: 80,           // 0 - 100
     vibrate: false,       // boolean
     wakeLock: true        // boolean
   };
 
-  const VALID_SOUNDS = new Set(["chime", "school-bell", "bell", "gentle", "radar", "digital", "none"]);
+  const VALID_SOUNDS = new Set(["chime", "alarm-clock", "bell", "gentle", "radar", "digital", "none"]);
 
   /* ========================================================================
      DOM Elements
@@ -123,7 +123,7 @@
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (!raw) return { ...DEFAULT_SETTINGS };
       const merged = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-      if (!VALID_SOUNDS.has(merged.sound)) merged.sound = "school-bell";
+      if (!VALID_SOUNDS.has(merged.sound)) merged.sound = "alarm-clock";
       return merged;
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -253,8 +253,8 @@
       this.activeNodes = [];
       this.activeOutputs = [];
       this.audioUnlocked = false;
-      this.schoolBellAudio = new Audio("assets/school-bell.mp3");
-      this.schoolBellAudio.preload = "auto";
+      this.alarmClockAudio = new Audio("assets/alarm-clock.mp3");
+      this.alarmClockAudio.preload = "auto";
     }
 
     ensureContext() {
@@ -297,24 +297,24 @@
         }
       }
       // Prime HTML5 audio element on first user gesture (for iOS/iPadOS Safari)
-      if (!this.audioUnlocked && this.schoolBellAudio) {
+      if (!this.audioUnlocked && this.alarmClockAudio) {
         this.audioUnlocked = true;
         try {
-          const prevMuted = this.schoolBellAudio.muted;
-          this.schoolBellAudio.muted = true;
-          const p = this.schoolBellAudio.play();
+          const prevMuted = this.alarmClockAudio.muted;
+          this.alarmClockAudio.muted = true;
+          const p = this.alarmClockAudio.play();
           if (p && typeof p.then === "function") {
             p.then(() => {
-              this.schoolBellAudio.pause();
-              this.schoolBellAudio.currentTime = 0;
-              this.schoolBellAudio.muted = prevMuted;
+              this.alarmClockAudio.pause();
+              this.alarmClockAudio.currentTime = 0;
+              this.alarmClockAudio.muted = prevMuted;
             }).catch(() => {
-              this.schoolBellAudio.muted = prevMuted;
+              this.alarmClockAudio.muted = prevMuted;
             });
           } else {
-            this.schoolBellAudio.pause();
-            this.schoolBellAudio.currentTime = 0;
-            this.schoolBellAudio.muted = prevMuted;
+            this.alarmClockAudio.pause();
+            this.alarmClockAudio.currentTime = 0;
+            this.alarmClockAudio.muted = prevMuted;
           }
         } catch {
           // Ignore
@@ -322,9 +322,9 @@
       }
     }
 
-    playSchoolBellAudio(volumePct, { loop = false, maxDurationMs = 0 } = {}) {
+    playAlarmClockAudio(volumePct, { loop = false, maxDurationMs = 0 } = {}) {
       if (volumePct <= 0) return true;
-      const audio = this.schoolBellAudio;
+      const audio = this.alarmClockAudio;
       if (!audio) return false;
       try {
         audio.pause();
@@ -336,13 +336,13 @@
         if (playPromise && typeof playPromise.catch === "function") {
           playPromise.catch(() => {
             // Fallback to synthesized mechanical bell if MP3 playback fails
-            this.playPattern("school-bell", volumePct);
+            this.playPattern("alarm-clock", volumePct);
           });
         }
         if (maxDurationMs > 0) {
           if (this.previewStopTimer) clearTimeout(this.previewStopTimer);
           this.previewStopTimer = window.setTimeout(() => {
-            this.stopSchoolBellAudio();
+            this.stopAlarmClockAudio();
           }, maxDurationMs);
         }
         return true;
@@ -351,16 +351,16 @@
       }
     }
 
-    stopSchoolBellAudio() {
+    stopAlarmClockAudio() {
       if (this.previewStopTimer) {
         clearTimeout(this.previewStopTimer);
         this.previewStopTimer = null;
       }
-      if (this.schoolBellAudio) {
+      if (this.alarmClockAudio) {
         try {
-          this.schoolBellAudio.pause();
-          this.schoolBellAudio.currentTime = 0;
-          this.schoolBellAudio.loop = false;
+          this.alarmClockAudio.pause();
+          this.alarmClockAudio.currentTime = 0;
+          this.alarmClockAudio.loop = false;
         } catch {
           // Ignore
         }
@@ -403,7 +403,7 @@
           playTone(1046.5, 0.39, 1.05, "triangle", 0.28); // C6
           break;
 
-        case "school-bell": {
+        case "alarm-clock": {
           // Traditional wall-mounted mechanical 6-inch electric school corridor bell
           // Persistent steel gong modes + FM metallic clang + 26 Hz solenoid striker + hallway reflections
           const ringDur = 2.15;
@@ -591,16 +591,16 @@
 
     preview(soundName, volumePct) {
       this.stop();
-      if (soundName === "school-bell") {
-        if (this.playSchoolBellAudio(volumePct, { loop: false, maxDurationMs: 3400 })) return;
+      if (soundName === "alarm-clock") {
+        if (this.playAlarmClockAudio(volumePct, { loop: false, maxDurationMs: 3200 })) return;
       }
       this.playPattern(soundName, volumePct);
     }
 
     playShortPing(soundName, volumePct) {
       // Used when repeat mode cycles automatically
-      if (soundName === "school-bell") {
-        this.playSchoolBellAudio(volumePct, { loop: false, maxDurationMs: 2200 });
+      if (soundName === "alarm-clock") {
+        this.playAlarmClockAudio(volumePct, { loop: false, maxDurationMs: 2200 });
       } else {
         this.playPattern(soundName, volumePct);
       }
@@ -617,8 +617,8 @@
       this.stop();
       this.isPlaying = true;
 
-      if (soundName === "school-bell") {
-        const played = this.playSchoolBellAudio(volumePct, { loop: true });
+      if (soundName === "alarm-clock") {
+        const played = this.playAlarmClockAudio(volumePct, { loop: true });
         if (settings.vibrate && "vibrate" in navigator) {
           try {
             navigator.vibrate([400, 200, 400]);
@@ -638,7 +638,7 @@
       }
 
       const intervalMs =
-        soundName === "school-bell"
+        soundName === "alarm-clock"
           ? 3600
           : soundName === "digital"
           ? 1100
@@ -671,7 +671,7 @@
 
     stop() {
       this.isPlaying = false;
-      this.stopSchoolBellAudio();
+      this.stopAlarmClockAudio();
       if (this.loopTimer) {
         clearInterval(this.loopTimer);
         this.loopTimer = null;
