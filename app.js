@@ -402,13 +402,13 @@
       switch (soundName) {
         case "analog-twin-bell":
         case "alarm-clock": {
-          // 1) Classic vintage twin-bell wind-up alarm clock (rapid alternating steel hammer hits)
-          const leftBell = 1210;
-          const rightBell = 1288;
+          // 1) Classic vintage twin-bell wind-up alarm clock: fast, bright, tinny alternating steel bells
+          const leftBell = 1820;
+          const rightBell = 1965;
           const steelRatios = [1.0, 1.512, 2.095, 2.758, 3.44];
           const steelWeights = [0.16, 0.13, 0.095, 0.06, 0.035];
           const bursts = [0.0, 0.72];
-          const strikes = 11;
+          const strikes = 12;
 
           for (const burstStart of bursts) {
             for (let i = 0; i < strikes; i++) {
@@ -416,15 +416,15 @@
               const microJitter = i === 0 ? 0 : (Math.random() - 0.5) * 0.004;
               const isRight = i % 2 === 1;
               playMetalStrike({
-                startOffset: burstStart + i * 0.049 + microJitter,
+                startOffset: burstStart + i * 0.044 + microJitter,
                 baseFreq: isRight ? rightBell : leftBell,
                 ratios: steelRatios,
                 modeWeights: steelWeights,
-                decay: isLast ? 0.52 : 0.14,
-                clickFreq: isRight ? 3650 : 3250,
-                clickQ: 3.1,
-                clickGain: 0.28,
-                clickDur: 0.011,
+                decay: isLast ? 0.52 : 0.13,
+                clickFreq: isRight ? 4200 : 3700,
+                clickQ: 3.2,
+                clickGain: 0.3,
+                clickDur: 0.01,
                 ampScale: i === 0 ? 0.92 : isLast ? 1.05 : 0.85 + Math.random() * 0.18
               });
             }
@@ -433,11 +433,11 @@
         }
 
         case "analog-brass-bell": {
-          // 2) Antique heavy brass bedside / hallway alarm bell (warmer, deeper, slower clapper)
+          // 2) Antique heavy brass bell: much deeper, warmer bronze pitch with slower heavy clapper
           const brassRatios = [1.0, 1.482, 2.018, 2.67, 3.31];
-          const brassWeights = [0.22, 0.14, 0.09, 0.055, 0.03];
-          const bursts = [0.0, 0.88];
-          const strikes = 8;
+          const brassWeights = [0.25, 0.15, 0.09, 0.055, 0.03];
+          const bursts = [0.0, 0.96];
+          const strikes = 6;
 
           for (const burstStart of bursts) {
             for (let i = 0; i < strikes; i++) {
@@ -445,16 +445,16 @@
               const microJitter = i === 0 ? 0 : (Math.random() - 0.5) * 0.006;
               const isRight = i % 2 === 1;
               playMetalStrike({
-                startOffset: burstStart + i * 0.072 + microJitter,
-                baseFreq: isRight ? 792 : 758,
+                startOffset: burstStart + i * 0.105 + microJitter,
+                baseFreq: isRight ? 615 : 582,
                 ratios: brassRatios,
                 modeWeights: brassWeights,
-                decay: isLast ? 0.78 : 0.22,
-                clickFreq: isRight ? 2150 : 1880,
-                clickQ: 2.6,
-                clickGain: 0.24,
-                clickDur: 0.015,
-                ampScale: isLast ? 1.08 : 0.88 + Math.random() * 0.16
+                decay: isLast ? 0.95 : 0.34,
+                clickFreq: isRight ? 1650 : 1420,
+                clickQ: 2.3,
+                clickGain: 0.22,
+                clickDur: 0.018,
+                ampScale: isLast ? 1.1 : 0.9 + Math.random() * 0.14
               });
             }
           }
@@ -462,45 +462,45 @@
         }
 
         case "analog-buzzer": {
-          // 3) Vintage 1970s electromechanical coil/reed bedside buzzer (warm acoustic housing buzz)
+          // 3) Vintage 1970s electromechanical coil/reed bedside buzzer (low gritty acoustic housing buzz)
           const bursts = [
-            { start: 0.0, dur: 0.44 },
-            { start: 0.66, dur: 0.44 }
+            { start: 0.0, dur: 0.45 },
+            { start: 0.65, dur: 0.45 }
           ];
 
           for (const b of bursts) {
             const t = now + b.start;
 
-            // Resonant plastic/metal clock casing filter
+            // Warm resonant clock housing filter
             const casingFilter = ctx.createBiquadFilter();
             casingFilter.type = "bandpass";
-            casingFilter.frequency.setValueAtTime(640, t);
-            casingFilter.Q.setValueAtTime(2.4, t);
+            casingFilter.frequency.setValueAtTime(480, t);
+            casingFilter.Q.setValueAtTime(1.8, t);
 
-            const buzzShelf = ctx.createBiquadFilter();
-            buzzShelf.type = "peaking";
-            buzzShelf.frequency.setValueAtTime(1450, t);
-            buzzShelf.Q.setValueAtTime(2.0, t);
-            buzzShelf.gain.setValueAtTime(6, t);
+            const buzzPeak = ctx.createBiquadFilter();
+            buzzPeak.type = "peaking";
+            buzzPeak.frequency.setValueAtTime(1150, t);
+            buzzPeak.Q.setValueAtTime(2.0, t);
+            buzzPeak.gain.setValueAtTime(7, t);
 
             const env = ctx.createGain();
-            const peak = Math.max(0.001, vol * 0.34);
+            const peak = Math.max(0.001, vol * 0.42);
             env.gain.setValueAtTime(0.0001, t);
-            env.gain.linearRampToValueAtTime(peak, t + 0.012);
+            env.gain.linearRampToValueAtTime(peak, t + 0.01);
             env.gain.setValueAtTime(peak * 0.96, t + b.dur - 0.02);
             env.gain.exponentialRampToValueAtTime(0.0001, t + b.dur + 0.025);
 
-            casingFilter.connect(buzzShelf);
-            buzzShelf.connect(env);
+            casingFilter.connect(buzzPeak);
+            buzzPeak.connect(env);
             env.connect(analogOut);
 
-            // Slightly detuned vibrating reed oscillators (warm mechanical buzz, no harsh digital beep)
-            for (const freq of [108, 111.5, 219]) {
+            // Low vibrating electromechanical reed oscillators (92 Hz / 95 Hz / 187 Hz)
+            for (const freq of [92, 95.5, 187]) {
               const osc = ctx.createOscillator();
               osc.type = "sawtooth";
               osc.frequency.setValueAtTime(freq, t);
               const oscGain = ctx.createGain();
-              oscGain.gain.value = freq > 150 ? 0.35 : 0.55;
+              oscGain.gain.value = freq > 150 ? 0.38 : 0.6;
               osc.connect(oscGain);
               oscGain.connect(casingFilter);
               osc.start(t);
@@ -508,12 +508,12 @@
               this.activeNodes.push(osc);
             }
 
-            // Subtle physical casing rattle texture
+            // Physical casing rattle noise
             const rattle = ctx.createBufferSource();
             rattle.buffer = noiseBuf;
             rattle.loop = true;
             const rattleGain = ctx.createGain();
-            rattleGain.gain.value = 0.22;
+            rattleGain.gain.value = 0.25;
             rattle.connect(rattleGain);
             rattleGain.connect(casingFilter);
             rattle.start(t);
@@ -524,21 +524,21 @@
         }
 
         case "analog-desk-bell": {
-          // 4) Classic metal classroom / reception desk bell ("DING! ... DING!")
+          // 4) Classic metal classroom / reception counter bell ("DING! ... DING!")
           const deskRatios = [1.0, 1.004, 1.985, 2.756, 3.88, 5.12];
-          const deskWeights = [0.24, 0.14, 0.14, 0.09, 0.045, 0.022];
-          for (const offset of [0.0, 0.62]) {
+          const deskWeights = [0.26, 0.15, 0.14, 0.09, 0.045, 0.022];
+          for (const offset of [0.0, 0.65]) {
             playMetalStrike({
               startOffset: offset,
-              baseFreq: 1046,
+              baseFreq: 1175,
               ratios: deskRatios,
               modeWeights: deskWeights,
-              decay: 1.25,
-              clickFreq: 4200,
-              clickQ: 2.2,
-              clickGain: 0.3,
+              decay: 1.4,
+              clickFreq: 4600,
+              clickQ: 2.0,
+              clickGain: 0.34,
               clickDur: 0.009,
-              ampScale: 1.0
+              ampScale: 1.05
             });
           }
           break;
@@ -1825,6 +1825,7 @@
   });
 
   previewSoundBtn.addEventListener("click", () => {
+    settings.sound = settingSound.value;
     alarmPlayer.preview(settings.sound, settings.volume);
   });
 
