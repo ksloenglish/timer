@@ -10,7 +10,7 @@ A clean, responsive web-based countdown timer designed for desktops, tablets, an
 - **Desktop & Tablet Time Selector**: 3-column drum wheel (`hr`, `min`, `sec`) supporting touch drag with momentum, mouse-wheel scrolling, hover stepper arrows, and direct keyboard digit entry.
 - **Optional Countdown Title**: Give any countdown a custom name displayed above the timer, saved automatically with recent timers.
 - **Recents & Quick Presets**: One-tap classroom presets (`1–30 min`) and persistent history of recent timers.
-- **Customizable Settings**: Dark / Light / System themes, multiple display formats (`00:43`, `0:43`, `00:00:43`, `00:43.0`), synthesized Web Audio alarm sounds (`Chime`, `School Bell`, `Bell`, `Gentle`, `Radar`, `Digital`, `None`), alarm duration & volume controls, vibration, Screen Wake Lock, and browser notifications.
+- **Customizable Settings**: Dark / Light / System themes, multiple display formats (`00:43`, `0:43`, `00:00:43`, `00:43.0`), alarm sounds including an authentic recorded **School Bell** (`assets/school-bell.mp3`, via [SoundBible](https://soundbible.com/1423-School-Bell.html), Sampling Plus 1.0) plus synthesized `Chime`, `Bell`, `Gentle`, `Radar`, `Digital`, and `None`, alarm duration & volume controls, vibration, Screen Wake Lock, and browser notifications.
 - **Zero Build Dependencies**: Pure HTML, CSS, and JavaScript.
 
 ---

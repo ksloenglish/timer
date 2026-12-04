@@ -247,10 +247,14 @@
       this.noiseBuffer = null;
       this.loopTimer = null;
       this.stopTimer = null;
+      this.previewStopTimer = null;
       this.vibrateTimer = null;
       this.isPlaying = false;
       this.activeNodes = [];
       this.activeOutputs = [];
+      this.audioUnlocked = false;
+      this.schoolBellAudio = new Audio("assets/school-bell.mp3");
+      this.schoolBellAudio.preload = "auto";
     }
 
     ensureContext() {
@@ -281,15 +285,85 @@
 
     unlock() {
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (ctx) {
+        try {
+          const buffer = ctx.createBuffer(1, 1, 22050);
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start(0);
+        } catch {
+          // Ignore
+        }
+      }
+      // Prime HTML5 audio element on first user gesture (for iOS/iPadOS Safari)
+      if (!this.audioUnlocked && this.schoolBellAudio) {
+        this.audioUnlocked = true;
+        try {
+          const prevMuted = this.schoolBellAudio.muted;
+          this.schoolBellAudio.muted = true;
+          const p = this.schoolBellAudio.play();
+          if (p && typeof p.then === "function") {
+            p.then(() => {
+              this.schoolBellAudio.pause();
+              this.schoolBellAudio.currentTime = 0;
+              this.schoolBellAudio.muted = prevMuted;
+            }).catch(() => {
+              this.schoolBellAudio.muted = prevMuted;
+            });
+          } else {
+            this.schoolBellAudio.pause();
+            this.schoolBellAudio.currentTime = 0;
+            this.schoolBellAudio.muted = prevMuted;
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    playSchoolBellAudio(volumePct, { loop = false, maxDurationMs = 0 } = {}) {
+      if (volumePct <= 0) return true;
+      const audio = this.schoolBellAudio;
+      if (!audio) return false;
       try {
-        const buffer = ctx.createBuffer(1, 1, 22050);
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(ctx.destination);
-        source.start(0);
+        audio.pause();
+        audio.currentTime = 0;
+        audio.muted = false;
+        audio.loop = Boolean(loop);
+        audio.volume = Math.max(0, Math.min(1, volumePct / 100));
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            // Fallback to synthesized mechanical bell if MP3 playback fails
+            this.playPattern("school-bell", volumePct);
+          });
+        }
+        if (maxDurationMs > 0) {
+          if (this.previewStopTimer) clearTimeout(this.previewStopTimer);
+          this.previewStopTimer = window.setTimeout(() => {
+            this.stopSchoolBellAudio();
+          }, maxDurationMs);
+        }
+        return true;
       } catch {
-        // Ignore
+        return false;
+      }
+    }
+
+    stopSchoolBellAudio() {
+      if (this.previewStopTimer) {
+        clearTimeout(this.previewStopTimer);
+        this.previewStopTimer = null;
+      }
+      if (this.schoolBellAudio) {
+        try {
+          this.schoolBellAudio.pause();
+          this.schoolBellAudio.currentTime = 0;
+          this.schoolBellAudio.loop = false;
+        } catch {
+          // Ignore
+        }
       }
     }
 
@@ -517,12 +591,19 @@
 
     preview(soundName, volumePct) {
       this.stop();
+      if (soundName === "school-bell") {
+        if (this.playSchoolBellAudio(volumePct, { loop: false, maxDurationMs: 3400 })) return;
+      }
       this.playPattern(soundName, volumePct);
     }
 
     playShortPing(soundName, volumePct) {
       // Used when repeat mode cycles automatically
-      this.playPattern(soundName, volumePct);
+      if (soundName === "school-bell") {
+        this.playSchoolBellAudio(volumePct, { loop: false, maxDurationMs: 2200 });
+      } else {
+        this.playPattern(soundName, volumePct);
+      }
       if (settings.vibrate && "vibrate" in navigator) {
         try {
           navigator.vibrate([180, 80, 180]);
@@ -535,6 +616,26 @@
     start(soundName, volumePct, durationSeconds, onAutoStop) {
       this.stop();
       this.isPlaying = true;
+
+      if (soundName === "school-bell") {
+        const played = this.playSchoolBellAudio(volumePct, { loop: true });
+        if (settings.vibrate && "vibrate" in navigator) {
+          try {
+            navigator.vibrate([400, 200, 400]);
+          } catch {
+            // Ignore
+          }
+        }
+        if (played) {
+          if (durationSeconds > 0) {
+            this.stopTimer = window.setTimeout(() => {
+              this.stop();
+              if (typeof onAutoStop === "function") onAutoStop();
+            }, durationSeconds * 1000);
+          }
+          return;
+        }
+      }
 
       const intervalMs =
         soundName === "school-bell"
@@ -570,6 +671,7 @@
 
     stop() {
       this.isPlaying = false;
+      this.stopSchoolBellAudio();
       if (this.loopTimer) {
         clearInterval(this.loopTimer);
         this.loopTimer = null;
